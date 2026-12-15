@@ -1265,135 +1265,151 @@ export class ArenaRenderer {
 
   _drawPiramidesBackdrop(ctx, map, tick) {
     const W = map.width;
+    const H = map.height || ARENA_HEIGHT;
+    const cx = W * 0.5;
+    const floorY = 1040;
     ctx.save();
 
-    // Glowing desert sun disk behind the Great Pyramid
-    const sunGrad = ctx.createRadialGradient(1440, 210, 28, 1440, 210, 320);
-    sunGrad.addColorStop(0, 'rgba(255, 224, 130, 0.42)');
+    // Glowing desert sun disk high above the Great Pyramid
+    const sunGrad = ctx.createRadialGradient(cx, 230, 32, cx, 230, 420);
+    sunGrad.addColorStop(0, 'rgba(255, 224, 130, 0.44)');
     sunGrad.addColorStop(0.35, 'rgba(245, 168, 66, 0.16)');
     sunGrad.addColorStop(1, 'rgba(245, 168, 66, 0)');
     ctx.fillStyle = sunGrad;
     ctx.beginPath();
-    ctx.arc(1440, 210, 320, 0, Math.PI * 2);
+    ctx.arc(cx, 230, 420, 0, Math.PI * 2);
     ctx.fill();
 
-    // Distant Giza pyramid silhouettes on the horizon
-    ctx.fillStyle = 'rgba(34, 21, 11, 0.52)';
-    const drawFarPyr = (cx, baseY, halfW, h) => {
+    // Distant Giza pyramid silhouettes on the desert horizon
+    const drawFarPyr = (px, baseY, halfW, h) => {
+      ctx.fillStyle = 'rgba(34, 21, 11, 0.54)';
       ctx.beginPath();
-      ctx.moveTo(cx - halfW, baseY);
-      ctx.lineTo(cx, baseY - h);
-      ctx.lineTo(cx + halfW, baseY);
+      ctx.moveTo(px - halfW, baseY);
+      ctx.lineTo(px, baseY - h);
+      ctx.lineTo(px + halfW, baseY);
       ctx.closePath();
       ctx.fill();
-      // Lit right face
       ctx.fillStyle = 'rgba(245, 194, 91, 0.06)';
       ctx.beginPath();
-      ctx.moveTo(cx, baseY - h);
-      ctx.lineTo(cx + halfW, baseY);
-      ctx.lineTo(cx + halfW * 0.12, baseY);
+      ctx.moveTo(px, baseY - h);
+      ctx.lineTo(px + halfW, baseY);
+      ctx.lineTo(px + halfW * 0.12, baseY);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = 'rgba(34, 21, 11, 0.52)';
     };
-    drawFarPyr(460, 720, 310, 300);
-    drawFarPyr(2420, 720, 330, 320);
+    drawFarPyr(520, floorY, 360, 440);
+    drawFarPyr(W - 520, floorY, 360, 440);
 
-    // Monumental Central Pyramid architectural backdrop matching the stepped tiers
-    ctx.fillStyle = 'rgba(78, 52, 26, 0.34)';
+    // Tall Obelisk Watchtower architectural shafts behind West & East towers
+    ctx.fillStyle = 'rgba(72, 49, 25, 0.28)';
+    for (const tx of [120, W - 400]) {
+      ctx.fillRect(tx, 240, 280, floorY - 240);
+      ctx.strokeStyle = 'rgba(245, 194, 91, 0.12)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(tx, 240, 280, floorY - 240);
+    }
+
+    // Monumental Central Stepped Pyramid silhouette (y = 195 -> 1040)
+    ctx.fillStyle = 'rgba(78, 52, 26, 0.36)';
     ctx.beginPath();
-    ctx.moveTo(820, 720);
-    ctx.lineTo(1440, 175);
-    ctx.lineTo(2060, 720);
+    ctx.moveTo(740, floorY);
+    ctx.lineTo(cx, 195);
+    ctx.lineTo(W - 740, floorY);
     ctx.closePath();
     ctx.fill();
 
-    // Subtle stone masonry courses inside the central pyramid silhouette
+    // Sandstone masonry courses inside the central pyramid
     ctx.strokeStyle = 'rgba(245, 194, 91, 0.12)';
     ctx.lineWidth = 1.5;
-    for (let y = 260; y < 720; y += 44) {
-      const ratio = (y - 175) / (720 - 175);
-      const half = ratio * 620;
+    for (let y = 285; y < floorY; y += 52) {
+      const ratio = (y - 195) / (floorY - 195);
+      const half = ratio * (cx - 740);
       ctx.beginPath();
-      ctx.moveTo(1440 - half, y);
-      ctx.lineTo(1440 + half, y);
+      ctx.moveTo(cx - half, y);
+      ctx.lineTo(cx + half, y);
       ctx.stroke();
     }
 
-    // Golden capstone outline
-    ctx.fillStyle = 'rgba(255, 210, 96, 0.24)';
+    // Golden capstone highlight
+    ctx.fillStyle = 'rgba(255, 210, 96, 0.26)';
     ctx.beginPath();
-    ctx.moveTo(1440, 175);
-    ctx.lineTo(1536, 260);
-    ctx.lineTo(1344, 260);
+    ctx.moveTo(cx, 195);
+    ctx.lineTo(cx + 105, 285);
+    ctx.lineTo(cx - 105, 285);
     ctx.closePath();
     ctx.fill();
-
-    // Sandstone temple columns on left and right courtyards
-    ctx.fillStyle = 'rgba(92, 64, 34, 0.28)';
-    for (const cx of [140, 410, 2450, 2720]) {
-      ctx.fillRect(cx, 180, 34, 540);
-      ctx.fillStyle = 'rgba(245, 194, 91, 0.14)';
-      ctx.fillRect(cx - 6, 172, 46, 14);
-      ctx.fillStyle = 'rgba(92, 64, 34, 0.28)';
-    }
 
     // Zone labels
     ctx.fillStyle = 'rgba(245, 206, 126, 0.28)';
     ctx.font = 'bold 18px sans-serif';
     ctx.textAlign = 'center';
     for (const zone of map.zones || []) {
-      ctx.fillText(zone.label, zone.x + zone.w * 0.5, 130);
+      ctx.fillText(zone.label, zone.x + zone.w * 0.5, 120);
     }
 
-    // Drifting desert sand motes
-    for (let i = 0; i < 42; i++) {
+    // Drifting desert sand motes across the tall sky
+    for (let i = 0; i < 55; i++) {
       const mx = ((i * 191 + tick * (1.2 + (i % 3) * 0.4)) % W + W) % W;
-      const my = 120 + ((i * 83) % 580) + Math.sin(tick * 0.04 + i) * 8;
-      ctx.fillStyle = 'rgba(255, 214, 138, 0.25)';
+      const my = 120 + ((i * 113) % (floorY - 160)) + Math.sin(tick * 0.04 + i) * 8;
+      ctx.fillStyle = 'rgba(255, 214, 138, 0.24)';
       ctx.fillRect(mx, my, 3, 2);
     }
 
-    // Underground catacombs chamber
-    ctx.fillStyle = 'rgba(12, 8, 5, 0.72)';
-    ctx.fillRect(24, 750, W - 48, 170);
-    ctx.strokeStyle = 'rgba(245, 194, 91, 0.16)';
+    // Deep Underground Catacombs (y = 1072 -> 1400)
+    ctx.fillStyle = 'rgba(12, 8, 5, 0.78)';
+    ctx.fillRect(24, floorY + 32, W - 48, H - floorY - 72);
+    ctx.strokeStyle = 'rgba(245, 194, 91, 0.14)';
     ctx.lineWidth = 2;
-    for (let cx = 140; cx < W - 120; cx += 240) {
-      ctx.strokeRect(cx, 780, 140, 110);
+    for (let ax = 120; ax < W - 140; ax += 260) {
+      ctx.strokeRect(ax, floorY + 70, 160, 220);
     }
-    ctx.fillStyle = 'rgba(245, 194, 91, 0.3)';
-    ctx.font = 'bold 17px sans-serif';
-    ctx.fillText('CATACUMBAS SUBTERRÂNEAS  ·  PASSAGEM SECRETA', W * 0.5, 804);
+    ctx.fillStyle = 'rgba(245, 194, 91, 0.32)';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('CATACUMBAS PROFUNDAS  ·  TÚNEIS SUBTERRÂNEOS', cx, floorY + 104);
     ctx.restore();
   }
 
   _drawMetropoleBackdrop(ctx, map, tick) {
     const W = map.width;
+    const H = map.height || ARENA_HEIGHT;
+    const cx = W * 0.5;
+    const floorY = 1040;
     ctx.save();
 
-    // Distant cyberpunk skyline silhouettes with lit neon windows
+    // Distant cyberpunk skyline silhouettes stretching up into the night sky
     const towers = [
-      [60, 210, 170], [250, 140, 190], [490, 260, 160], [720, 180, 210],
-      [1010, 120, 220], [1290, 220, 180], [1540, 150, 210], [1830, 240, 170],
-      [2060, 160, 200], [2310, 130, 190], [2560, 210, 220],
+      [50, 220, 220], [310, 150, 210], [560, 320, 180], [820, 240, 210],
+      [1100, 180, 220], [1370, 110, 260], [1680, 180, 220], [1970, 240, 210],
+      [2260, 320, 180], [2480, 150, 210], [2730, 220, 220],
     ];
     for (let idx = 0; idx < towers.length; idx++) {
       const [tx, ty, tw] = towers[idx];
-      ctx.fillStyle = 'rgba(11, 17, 34, 0.72)';
-      ctx.fillRect(tx, ty, tw, 700 - ty);
+      ctx.fillStyle = 'rgba(11, 17, 34, 0.74)';
+      ctx.fillRect(tx, ty, tw, floorY - ty);
       ctx.strokeStyle = idx % 2 === 0 ? 'rgba(0, 240, 255, 0.14)' : 'rgba(255, 62, 165, 0.14)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(tx, ty, tw, 700 - ty);
+      ctx.strokeRect(tx, ty, tw, floorY - ty);
 
-      // Lit window grid
-      ctx.fillStyle = idx % 2 === 0 ? 'rgba(0, 240, 255, 0.14)' : 'rgba(255, 62, 165, 0.14)';
-      for (let wy = ty + 24; wy < 660; wy += 32) {
-        for (let wx = tx + 18; wx < tx + tw - 22; wx += 28) {
-          if (((wx + wy + idx) % 5) !== 0) ctx.fillRect(wx, wy, 12, 14);
+      ctx.fillStyle = idx % 2 === 0 ? 'rgba(0, 240, 255, 0.12)' : 'rgba(255, 62, 165, 0.12)';
+      for (let wy = ty + 28; wy < floorY - 40; wy += 38) {
+        for (let wx = tx + 18; wx < tx + tw - 22; wx += 30) {
+          if (((wx + wy + idx) % 5) !== 0) ctx.fillRect(wx, wy, 12, 16);
         }
       }
     }
+
+    // Central Broadcast Antenna Spire silhouette
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.24)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx, 55);
+    ctx.lineTo(cx, 185);
+    ctx.stroke();
+    const blink = (tick % 40 < 20) ? 0.9 : 0.25;
+    ctx.fillStyle = `rgba(255, 59, 92, ${blink})`;
+    ctx.beginPath();
+    ctx.arc(cx, 55, 6, 0, Math.PI * 2);
+    ctx.fill();
 
     // Zone labels
     ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
@@ -1407,20 +1423,25 @@ export class ArenaRenderer {
     ctx.strokeStyle = 'rgba(120, 220, 255, 0.14)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 64; i++) {
       const rx = ((i * 157 + tick * 4) % W + W) % W;
-      const ry = ((i * 97 + tick * 11) % 700);
+      const ry = ((i * 131 + tick * 12) % floorY);
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 6, ry + 18);
     }
     ctx.stroke();
 
-    // Underground subway tunnel
-    ctx.fillStyle = 'rgba(6, 10, 20, 0.76)';
-    ctx.fillRect(24, 730, W - 48, 190);
-    ctx.fillStyle = 'rgba(0, 240, 255, 0.26)';
-    ctx.font = 'bold 17px sans-serif';
-    ctx.fillText('METRÔ SUBTERRÂNEO  ·  ACESSO RÁPIDO ÀS TORRES', W * 0.5, 795);
+    // Deep Underground Subway Tunnel (y = 1072 -> 1400)
+    ctx.fillStyle = 'rgba(6, 10, 20, 0.8)';
+    ctx.fillRect(24, floorY + 32, W - 48, H - floorY - 72);
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.12)';
+    ctx.lineWidth = 2;
+    for (let sx = 140; sx < W - 140; sx += 280) {
+      ctx.strokeRect(sx, floorY + 75, 180, 210);
+    }
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('METRÔ SUBTERRÂNEO  ·  TÚNEIS E ESCADAS DE ACESSO', cx, floorY + 104);
     ctx.restore();
   }
 

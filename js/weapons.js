@@ -11,6 +11,8 @@ export const WEAPONS = {
     recoil: 75,
     range: 900,
     damage: 25,
+    falloffStart: 180,
+    minDamageMult: 0.35,
     reloadTicks: 75,
     spread: 0.025,
     hitscan: true,
@@ -28,6 +30,8 @@ export const WEAPONS = {
     recoil: 65,
     range: 1050,
     damage: 19,
+    falloffStart: 260,
+    minDamageMult: 0.45,
     reloadTicks: 105,
     spread: 0.035,
     hitscan: true,
@@ -45,6 +49,8 @@ export const WEAPONS = {
     recoil: 50,
     range: 650,
     damage: 13,
+    falloffStart: 150,
+    minDamageMult: 0.3,
     reloadTicks: 90,
     spread: 0.08,
     hitscan: true,
@@ -62,6 +68,8 @@ export const WEAPONS = {
     recoil: 220,
     range: 1500,
     damage: 80,
+    falloffStart: 420,
+    minDamageMult: 0.62,
     reloadTicks: 125,
     spread: 0.005,
     hitscan: true,
@@ -79,6 +87,8 @@ export const WEAPONS = {
     recoil: 115,
     range: 850,
     damage: 16,
+    falloffStart: 220,
+    minDamageMult: 0.38,
     reloadTicks: 150,
     spread: 0.07,
     hitscan: true,
@@ -187,6 +197,21 @@ export const SPAWNABLE_WEAPON_IDS = Object.values(WEAPONS)
 
 export function getWeaponDef(id) {
   return WEAPONS[id] || null;
+}
+
+/**
+ * Computes distance-attenuated shot damage: full damage up to `falloffStart`,
+ * smoothly decreasing down to `minDamageMult` at maximum weapon range.
+ */
+export function computeShotDamage(def, dist) {
+  const base = def && def.damage ? def.damage : 0;
+  if (base <= 0) return 0;
+  const range = (def && def.range) || 900;
+  const start = def && typeof def.falloffStart === 'number' ? def.falloffStart : Math.min(200, range * 0.22);
+  const minMult = def && typeof def.minDamageMult === 'number' ? def.minDamageMult : 0.4;
+  if (dist <= start) return base;
+  const t = Math.min(1, Math.max(0, (dist - start) / Math.max(1, range - start)));
+  return Math.max(1, Math.round(base * (1 - t * (1 - minMult))));
 }
 
 export function createWeaponPickup(id, weaponId, x, y) {

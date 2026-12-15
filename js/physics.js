@@ -17,7 +17,7 @@ import {
   getPlayerHalfSize,
   createEmptyInput,
 } from './player.js';
-import { WEAPONS, CORE_WEAPON_IDS, SPAWNABLE_WEAPON_IDS, createWeaponPickup } from './weapons.js';
+import { WEAPONS, CORE_WEAPON_IDS, SPAWNABLE_WEAPON_IDS, createWeaponPickup, computeShotDamage } from './weapons.js';
 import {
   EVENT_CATALOG,
   getRoundRuleDef,
@@ -266,7 +266,10 @@ export class GameSimulation {
       const t = segmentRect(p.x, p.y, x2, y2, { x: other.x - hw, y: other.y - hh, w: hw * 2, h: hh * 2 });
       if (t != null && t < nearest) { nearest = t; victim = other; }
     }
-    if (victim) this._damage(victim, def.damage, p.id);
+    if (victim) {
+      const hitDist = Math.hypot((x2 - p.x) * nearest, (y2 - p.y) * nearest);
+      this._damage(victim, computeShotDamage(def, hitDist), p.id);
+    }
     this.pushVisualEvent({
       type: 'tracer', ownerId: p.id, x: p.x, y: p.y,
       x2: p.x + (x2 - p.x) * nearest, y2: p.y + (y2 - p.y) * nearest,
@@ -1179,7 +1182,7 @@ export class GameSimulation {
         if (dist <= def.range) {
           const angleDiff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - p.aimAngle), Math.cos(Math.atan2(dy, dx) - p.aimAngle)));
           if (angleDiff <= def.coneRad && (!this.mapCfg.deathmatch || lineOfSight(p.x, p.y, other.x, other.y, this.platforms))) {
-            const falloff = 1 - (dist / def.range) * 0.45;
+            const falloff = 1 - (dist / def.range) * 0.55;
             if (this.mapCfg.deathmatch) this._damage(other, Math.round(70 * falloff), p.id);
             applyImpulse(other, ax * def.knockback * falloff, ay * def.knockback * falloff - 140, p.id, this.tick);
             p.stats.pushesLanded++;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameSimulation } from '../js/physics.js';
 import { lineOfSight } from '../js/geometry.js';
-import { WEAPONS, SPAWNABLE_WEAPON_IDS } from '../js/weapons.js';
+import { WEAPONS, SPAWNABLE_WEAPON_IDS, computeShotDamage } from '../js/weapons.js';
 import { EVENT_LIST, ROUND_RULE_LIST } from '../js/events.js';
 import { MAPS } from '../js/maps.js';
 import { HostNetcode } from '../js/netcode.js';
@@ -238,4 +238,29 @@ test('curated arsenal removes weak gimmick weapons and no event/rule shrinks pla
     const mods = ev.getModifiers ? ev.getModifiers({ state: {}, startTick: 0, endTick: 60 }, { tick: 10 }) : {};
     assert.ok((mods.scaleMult ?? 1) >= 1, `Event ${ev.id} should not shrink characters`);
   }
+});
+
+test('hitscan damage decreases with distance (damage falloff)', () => {
+  for (const id of ['pistola', 'submetralhadora', 'rifle', 'metralhadora', 'sniper']) {
+    const def = WEAPONS[id];
+    const closeDmg = computeShotDamage(def, 80);
+    const midDmg = computeShotDamage(def, def.range * 0.55);
+    const farDmg = computeShotDamage(def, def.range);
+    assert.equal(closeDmg, def.damage, `${id} should deal full damage at close range`);
+    assert.ok(midDmg < closeDmg, `${id} should deal less damage at mid range`);
+    assert.ok(farDmg < midDmg, `${id} should deal even less damage at max range`);
+  }
+
+  // Verify in actual deathmatch simulation on open sightline
+  const { sim, a, b } = match();
+  a.x = 1100; a.y = 650; a.aimAngle = 0;
+  b.x = 1200; b.y = 650; b.health = 100;
+  sim._fireHitscan(a, { ...WEAPONS.rifle, spread: 0 });
+  const closeLoss = 100 - b.health;
+
+  a.x = 1100; a.y = 410; a.aimAngle = 0;
+  b.x = 1850; b.y = 410; b.health = 100;
+  sim._fireHitscan(a, { ...WEAPONS.rifle, spread: 0 });
+  const farLoss = 100 - b.health;
+  assert.ok(farLoss > 0 && farLoss < closeLoss, `far damage (${farLoss}) should be lower than close damage (${closeLoss})`);
 });
