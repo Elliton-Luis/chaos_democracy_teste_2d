@@ -234,6 +234,56 @@ test('Start-of-round Rule Vote selects rule (4 choices) and applies for the roun
   assert.equal(sim.roundRuleId, chosenRule);
 });
 
+test('initial rule vote waits indefinitely for every connected player', () => {
+  const sim = new GameSimulation({ seed: 7 });
+  sim.addPlayer({ id: 'a', name: 'A' });
+  sim.addPlayer({ id: 'b', name: 'B' });
+  sim.startMatch({ mapId: 'industrial' });
+  const voteId = sim.voting.current.voteId;
+  assert.equal(sim.castVote('a', 0, voteId).ok, true);
+  for (let i = 0; i < 30 * TICK_RATE; i++) sim.step();
+  assert.equal(sim.phase, 'rule_vote');
+  assert.equal(sim.roundElapsedTicks, 0);
+  assert.equal(sim.getSnapshot().voting.current.endTick, null);
+  assert.equal(sim.getSnapshot().voting.current.votedCount, 1);
+  assert.equal(sim.getSnapshot().voting.current.eligibleCount, 2);
+  assert.equal(sim.castVote('b', 0, voteId).ok, true);
+  sim.step();
+  assert.equal(sim.phase, 'countdown');
+});
+
+test('initial vote updates when a player joins, disconnects or reconnects', () => {
+  const sim = new GameSimulation({ seed: 8 });
+  sim.addPlayer({ id: 'a', name: 'A' });
+  sim.addPlayer({ id: 'b', name: 'B' });
+  sim.startMatch({ mapId: 'industrial' });
+  const voteId = sim.voting.current.voteId;
+  sim.castVote('a', 0, voteId);
+  sim.addPlayer({ id: 'c', name: 'C' });
+  assert.equal(sim.getSnapshot().voting.current.eligibleCount, 3);
+  sim.markPlayerDisconnected('b');
+  sim.castVote('c', 0, voteId);
+  sim.reconnectPlayer('b');
+  sim.step();
+  assert.equal(sim.phase, 'rule_vote');
+  sim.markPlayerDisconnected('b');
+  sim.step();
+  assert.equal(sim.phase, 'countdown');
+});
+
+test('training bots vote automatically but do not bypass the human vote', () => {
+  const sim = new GameSimulation({ seed: 9, trainingMode: true });
+  sim.addPlayer({ id: 'human', name: 'Jogador' });
+  sim.addPlayer({ id: 'bot', name: 'Bot', isBot: true });
+  sim.startMatch({ mapId: 'industrial' });
+  for (let i = 0; i < 60; i++) sim.step();
+  assert.equal(sim.phase, 'rule_vote');
+  assert.notEqual(sim.voting.current.votes.bot, undefined);
+  assert.equal(sim.castVote('human', 1, sim.voting.current.voteId).ok, true);
+  sim.step();
+  assert.equal(sim.phase, 'countdown');
+});
+
 test('Simultaneous eliminations in same tick declare round tie', () => {
   const sim = createPlayingSim(2);
   const p1 = sim.players.get('p1');

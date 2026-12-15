@@ -19,6 +19,7 @@ export class HostNetcode {
     this.clientTokenToPlayerId = new Map();
     this.inputTimeoutTicks = Math.round(1.5 * TICK_RATE);
     this.snapshotCounter = 0;
+    this.recentTracers = [];
   }
 
   registerGuest(peerId, { clientToken, name, color, appearance = null }) {
@@ -138,13 +139,20 @@ export class HostNetcode {
   broadcastTickUpdates() {
     if (!this.online) return;
 
-    if (this.sim.soundEvents.length > 0 || this.sim.visualEvents.length > 0) {
+    for (const ev of this.sim.visualEvents) {
+      if (ev.type === 'tracer') this.recentTracers.push(ev);
+    }
+    // A few redundant fast packets tolerate loss without queuing stale shots
+    // on the reliable channel. Events remain bounded even during automatic fire.
+    this.recentTracers = this.recentTracers.filter((ev) => this.sim.tick - ev.tick < 4).slice(-128);
+    const otherVisuals = this.sim.visualEvents.filter((ev) => ev.type !== 'tracer');
+    if (this.sim.soundEvents.length > 0 || otherVisuals.length > 0 || this.recentTracers.length > 0) {
       this.online.broadcast(
         {
           t: 'fx',
           tick: this.sim.tick,
           sfx: this.sim.soundEvents,
-          vfx: this.sim.visualEvents,
+          vfx: [...otherVisuals, ...this.recentTracers],
         },
         { reliable: false, maxBufferedAmount: MAX_FAST_BUFFER_BYTES }
       );

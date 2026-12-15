@@ -26,7 +26,7 @@ export class VotingManager {
       if (p.connected && !p.isBot) eligibleIds.push(p.id);
     }
     for (const p of sim.players.values()) {
-      if (p.isBot && !eligibleIds.includes(p.id)) eligibleIds.push(p.id);
+      if (p.connected && p.isBot && !eligibleIds.includes(p.id)) eligibleIds.push(p.id);
     }
     return eligibleIds;
   }
@@ -46,13 +46,11 @@ export class VotingManager {
   /**
    * Starts a round-start Rule Vote (4 options).
    */
-  startRuleVote(sim, durationSeconds = MATCH_DEFAULTS.ruleVoteSeconds) {
+  startRuleVote(sim) {
     const options = this.pickRuleOptions(sim, MATCH_DEFAULTS.voteChoicesCount);
     if (options.length === 0) return null;
 
     const startTick = sim.tick;
-    const endTick = startTick + Math.round(durationSeconds * TICK_RATE);
-
     this.current = {
       voteId: this.nextVoteId++,
       kind: 'rule',
@@ -60,8 +58,8 @@ export class VotingManager {
       callerName: null,
       options,
       startTick,
-      endTick,
-      activateTick: endTick,
+      endTick: null,
+      activateTick: null,
       eligibleIds: this._collectEligibleIds(sim),
       votes: {},
       closed: false,
@@ -69,6 +67,15 @@ export class VotingManager {
       winnerEventId: null,
     };
     return this.current;
+  }
+
+  syncRuleVoteEligible(sim) {
+    const v = this.current;
+    if (!v || v.kind !== 'rule' || v.closed) return;
+    v.eligibleIds = this._collectEligibleIds(sim);
+    for (const id of Object.keys(v.votes)) {
+      if (!v.eligibleIds.includes(id)) delete v.votes[id];
+    }
   }
 
   /**
@@ -157,7 +164,7 @@ export class VotingManager {
     const v = this.current;
     if (!v || v.closed) return { ok: false, reason: 'closed' };
     if (voteId != null && voteId !== v.voteId) return { ok: false, reason: 'wrong-vote-id' };
-    if (currentTick < v.startTick || currentTick > v.endTick) {
+    if (currentTick < v.startTick || (v.endTick != null && currentTick > v.endTick)) {
       return { ok: false, reason: 'out-of-window' };
     }
     if (!v.eligibleIds.includes(playerId)) return { ok: false, reason: 'not-eligible' };
@@ -227,6 +234,8 @@ export class VotingManager {
             endTick: v.endTick,
             activateTick: v.activateTick,
             tallies: this.getTallies(),
+            eligibleCount: v.eligibleIds.length,
+            votedCount: v.eligibleIds.filter((id) => v.votes[id] != null).length,
             votes: v.votes,
             closed: v.closed,
             winnerIndex: v.winnerIndex,

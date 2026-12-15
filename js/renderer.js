@@ -171,6 +171,8 @@ export class ArenaRenderer {
     this._drawArenaBackdrop(ctx, mapCfg, theme, snap.tick);
 
     if (mapCfg.id === 'industrial') this._drawIndustrialBackdrop(ctx, mapCfg);
+    else if (mapCfg.id === 'piramides') this._drawPiramidesBackdrop(ctx, mapCfg, snap.tick);
+    else if (mapCfg.id === 'metropole') this._drawMetropoleBackdrop(ctx, mapCfg, snap.tick);
 
     // Wind lines indicator
     if (snap.mods && Math.abs(snap.mods.windForce) > 30) {
@@ -271,6 +273,36 @@ export class ArenaRenderer {
         } else if (p.passable && p.w > 100) {
           ctx.fillStyle = 'rgba(10,18,24,0.4)';
           for (let bolt = px + 18; bolt < px + p.w - 8; bolt += 42) ctx.fillRect(bolt, py + 8, 18, 3);
+        }
+      } else if (mapCfg.id === 'piramides' && !p.isWall) {
+        // Carved sandstone brick joints & golden glyph accents
+        ctx.strokeStyle = 'rgba(24, 14, 6, 0.35)';
+        ctx.lineWidth = 1.5;
+        for (let bx = px + 36; bx < px + p.w - 10; bx += 36) {
+          ctx.beginPath();
+          ctx.moveTo(bx, py + 4);
+          ctx.lineTo(bx, py + p.h);
+          ctx.stroke();
+        }
+        if (p.id === 'pyr_apex') {
+          ctx.fillStyle = 'rgba(255, 220, 110, 0.25)';
+          ctx.fillRect(px + 4, py + 4, p.w - 8, p.h - 8);
+        }
+      } else if (mapCfg.id === 'metropole' && !p.isWall) {
+        // Neon under-strip on rooftop platforms & drones
+        ctx.fillStyle = p.move ? 'rgba(255, 62, 165, 0.45)' : 'rgba(0, 240, 255, 0.22)';
+        ctx.fillRect(px + 6, py + p.h - 4, Math.max(0, p.w - 12), 2.5);
+      } else if (mapCfg.id === 'coliseu' && !p.isWall) {
+        // Marble fluting details
+        ctx.fillStyle = 'rgba(255, 244, 214, 0.14)';
+        for (let cx = px + 14; cx < px + p.w - 14; cx += 28) {
+          ctx.fillRect(cx, py + 6, 4, Math.max(4, p.h - 10));
+        }
+      } else if (mapCfg.id === 'vulcao' && !p.isWall) {
+        // Glowing magma veins along basalt rock
+        ctx.fillStyle = 'rgba(255, 90, 31, 0.35)';
+        for (let vx = px + 22; vx < px + p.w - 22; vx += 48) {
+          ctx.fillRect(vx, py + p.h - 6, 16, 2.5);
         }
       } else if (!p.passable && p.w >= 120 && !p.isWall) {
         // Minimalist corner bolts on solid decks
@@ -558,22 +590,32 @@ export class ArenaRenderer {
       }
     }
 
-    // Pickups
+    // Pickups (polished floating crates with subtle glow)
     for (const pk of snap.pickups || []) {
       const def = WEAPONS[pk.weaponId];
       const col = def ? def.color : '#ffe600';
       const bob = Math.sin(snap.tick * 0.1 + pk.id) * 3;
       ctx.save();
       ctx.translate(pk.x, pk.y + bob);
-      ctx.fillStyle = '#141a26';
+      // Soft ambient glow behind pickup
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      glow.addColorStop(0, `${col}44`);
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(13, 18, 28, 0.92)';
       ctx.strokeStyle = col;
-      ctx.lineWidth = 2.5;
-      ctx.fillRect(-18, -12, 36, 24);
-      ctx.strokeRect(-18, -12, 36, 24);
+      ctx.lineWidth = 2;
+      ctx.fillRect(-20, -12, 40, 24);
+      ctx.strokeRect(-20, -12, 40, 24);
       ctx.fillStyle = col;
-      ctx.font = 'bold 9px sans-serif';
+      ctx.fillRect(-20, -12, 40, 3);
+      ctx.font = '800 9px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(def ? def.short.slice(0, 6) : 'ARMA', 0, 3);
+      ctx.fillText(def ? def.short.slice(0, 7) : 'ARMA', 0, 4);
       ctx.restore();
     }
 
@@ -641,7 +683,12 @@ export class ArenaRenderer {
         }
         ctx.globalAlpha = 1;
       }
-      drawCharacter(ctx, p, { isLocal: p.id === localPlayerId, tick: snap.tick, showHud: true });
+      drawCharacter(ctx, p, {
+        isLocal: p.id === localPlayerId,
+        tick: snap.tick,
+        showHud: true,
+        showHealth: Boolean(mapCfg.deathmatch),
+      });
     }
 
     // Projectiles
@@ -969,6 +1016,23 @@ export class ArenaRenderer {
       grad.addColorStop(0, '#141007');
       grad.addColorStop(0.55, '#1c160a');
       grad.addColorStop(1, '#100c05');
+    } else if (id === 'piramides') {
+      grad.addColorStop(0, '#1b110d');
+      grad.addColorStop(0.45, '#3b2415');
+      grad.addColorStop(0.75, '#523219');
+      grad.addColorStop(1, '#1c120a');
+    } else if (id === 'metropole') {
+      grad.addColorStop(0, '#050814');
+      grad.addColorStop(0.55, '#0d142b');
+      grad.addColorStop(1, '#18102e');
+    } else if (id === 'coliseu') {
+      grad.addColorStop(0, '#18100d');
+      grad.addColorStop(0.5, '#2d1d15');
+      grad.addColorStop(1, '#1a120c');
+    } else if (id === 'vulcao') {
+      grad.addColorStop(0, '#120506');
+      grad.addColorStop(0.55, '#260b08');
+      grad.addColorStop(1, '#4a1207');
     } else if (id === 'industrial') {
       grad.addColorStop(0, theme.bg);
       grad.addColorStop(1, '#091016');
@@ -1118,6 +1182,76 @@ export class ArenaRenderer {
         ctx.lineTo(x, H);
       }
       ctx.stroke();
+    } else if (id === 'coliseu') {
+      // Tiered Roman Colosseum arches & imperial banners
+      ctx.strokeStyle = 'rgba(232, 185, 91, 0.14)';
+      ctx.fillStyle = 'rgba(24, 15, 10, 0.42)';
+      ctx.lineWidth = 3;
+      for (const rowY of [150, 310]) {
+        for (let ax = 70; ax < W - 70; ax += 120) {
+          ctx.beginPath();
+          ctx.arc(ax + 40, rowY + 45, 36, Math.PI, 0);
+          ctx.lineTo(ax + 76, rowY + 115);
+          ctx.lineTo(ax + 4, rowY + 115);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      // Crimson imperial banners
+      for (const bx of [210, 640, 1070]) {
+        ctx.fillStyle = 'rgba(190, 32, 48, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(bx - 22, 24);
+        ctx.lineTo(bx + 22, 24);
+        ctx.lineTo(bx + 22, 130);
+        ctx.lineTo(bx, 152);
+        ctx.lineTo(bx - 22, 130);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(232, 185, 91, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      // Flickering torchlight glow
+      const flicker = 0.08 + Math.sin(tick * 0.25) * 0.03;
+      for (const tx of [160, 480, 800, 1120]) {
+        const tg = ctx.createRadialGradient(tx, 290, 4, tx, 290, 90);
+        tg.addColorStop(0, `rgba(255, 160, 40, ${flicker * 2.2})`);
+        tg.addColorStop(1, 'rgba(255, 100, 10, 0)');
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.arc(tx, 290, 90, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (id === 'vulcao') {
+      // Distant volcanic peaks & caldera smoke
+      ctx.fillStyle = 'rgba(24, 6, 5, 0.65)';
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, 460);
+      ctx.lineTo(220, 210);
+      ctx.lineTo(440, 430);
+      ctx.lineTo(640, 260);
+      ctx.lineTo(860, 440);
+      ctx.lineTo(1070, 190);
+      ctx.lineTo(W, 420);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+      // Rising glowing embers
+      for (let i = 0; i < 36; i++) {
+        const ex = ((i * 173 + Math.sin(tick * 0.03 + i) * 30) % W + W) % W;
+        const ey = ((H - ((tick * (0.8 + (i % 4) * 0.35) + i * 71) % H)) + H) % H;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 120, 30, 0.48)' : 'rgba(255, 220, 80, 0.4)';
+        ctx.fillRect(ex, ey, 3, 3);
+      }
+      // Magma glow rising from the bottom
+      const mg = ctx.createLinearGradient(0, H - 170, 0, H);
+      mg.addColorStop(0, 'rgba(255, 65, 10, 0)');
+      mg.addColorStop(1, 'rgba(255, 65, 10, 0.32)');
+      ctx.fillStyle = mg;
+      ctx.fillRect(0, H - 170, W, 170);
     }
     ctx.restore();
 
@@ -1127,6 +1261,167 @@ export class ArenaRenderer {
     vig.addColorStop(1, 'rgba(0, 0, 0, 0.36)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
+  }
+
+  _drawPiramidesBackdrop(ctx, map, tick) {
+    const W = map.width;
+    ctx.save();
+
+    // Glowing desert sun disk behind the Great Pyramid
+    const sunGrad = ctx.createRadialGradient(1440, 210, 28, 1440, 210, 320);
+    sunGrad.addColorStop(0, 'rgba(255, 224, 130, 0.42)');
+    sunGrad.addColorStop(0.35, 'rgba(245, 168, 66, 0.16)');
+    sunGrad.addColorStop(1, 'rgba(245, 168, 66, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(1440, 210, 320, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Distant Giza pyramid silhouettes on the horizon
+    ctx.fillStyle = 'rgba(34, 21, 11, 0.52)';
+    const drawFarPyr = (cx, baseY, halfW, h) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, baseY);
+      ctx.lineTo(cx, baseY - h);
+      ctx.lineTo(cx + halfW, baseY);
+      ctx.closePath();
+      ctx.fill();
+      // Lit right face
+      ctx.fillStyle = 'rgba(245, 194, 91, 0.06)';
+      ctx.beginPath();
+      ctx.moveTo(cx, baseY - h);
+      ctx.lineTo(cx + halfW, baseY);
+      ctx.lineTo(cx + halfW * 0.12, baseY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(34, 21, 11, 0.52)';
+    };
+    drawFarPyr(460, 720, 310, 300);
+    drawFarPyr(2420, 720, 330, 320);
+
+    // Monumental Central Pyramid architectural backdrop matching the stepped tiers
+    ctx.fillStyle = 'rgba(78, 52, 26, 0.34)';
+    ctx.beginPath();
+    ctx.moveTo(820, 720);
+    ctx.lineTo(1440, 175);
+    ctx.lineTo(2060, 720);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle stone masonry courses inside the central pyramid silhouette
+    ctx.strokeStyle = 'rgba(245, 194, 91, 0.12)';
+    ctx.lineWidth = 1.5;
+    for (let y = 260; y < 720; y += 44) {
+      const ratio = (y - 175) / (720 - 175);
+      const half = ratio * 620;
+      ctx.beginPath();
+      ctx.moveTo(1440 - half, y);
+      ctx.lineTo(1440 + half, y);
+      ctx.stroke();
+    }
+
+    // Golden capstone outline
+    ctx.fillStyle = 'rgba(255, 210, 96, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(1440, 175);
+    ctx.lineTo(1536, 260);
+    ctx.lineTo(1344, 260);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sandstone temple columns on left and right courtyards
+    ctx.fillStyle = 'rgba(92, 64, 34, 0.28)';
+    for (const cx of [140, 410, 2450, 2720]) {
+      ctx.fillRect(cx, 180, 34, 540);
+      ctx.fillStyle = 'rgba(245, 194, 91, 0.14)';
+      ctx.fillRect(cx - 6, 172, 46, 14);
+      ctx.fillStyle = 'rgba(92, 64, 34, 0.28)';
+    }
+
+    // Zone labels
+    ctx.fillStyle = 'rgba(245, 206, 126, 0.28)';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    for (const zone of map.zones || []) {
+      ctx.fillText(zone.label, zone.x + zone.w * 0.5, 130);
+    }
+
+    // Drifting desert sand motes
+    for (let i = 0; i < 42; i++) {
+      const mx = ((i * 191 + tick * (1.2 + (i % 3) * 0.4)) % W + W) % W;
+      const my = 120 + ((i * 83) % 580) + Math.sin(tick * 0.04 + i) * 8;
+      ctx.fillStyle = 'rgba(255, 214, 138, 0.25)';
+      ctx.fillRect(mx, my, 3, 2);
+    }
+
+    // Underground catacombs chamber
+    ctx.fillStyle = 'rgba(12, 8, 5, 0.72)';
+    ctx.fillRect(24, 750, W - 48, 170);
+    ctx.strokeStyle = 'rgba(245, 194, 91, 0.16)';
+    ctx.lineWidth = 2;
+    for (let cx = 140; cx < W - 120; cx += 240) {
+      ctx.strokeRect(cx, 780, 140, 110);
+    }
+    ctx.fillStyle = 'rgba(245, 194, 91, 0.3)';
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText('CATACUMBAS SUBTERRÂNEAS  ·  PASSAGEM SECRETA', W * 0.5, 804);
+    ctx.restore();
+  }
+
+  _drawMetropoleBackdrop(ctx, map, tick) {
+    const W = map.width;
+    ctx.save();
+
+    // Distant cyberpunk skyline silhouettes with lit neon windows
+    const towers = [
+      [60, 210, 170], [250, 140, 190], [490, 260, 160], [720, 180, 210],
+      [1010, 120, 220], [1290, 220, 180], [1540, 150, 210], [1830, 240, 170],
+      [2060, 160, 200], [2310, 130, 190], [2560, 210, 220],
+    ];
+    for (let idx = 0; idx < towers.length; idx++) {
+      const [tx, ty, tw] = towers[idx];
+      ctx.fillStyle = 'rgba(11, 17, 34, 0.72)';
+      ctx.fillRect(tx, ty, tw, 700 - ty);
+      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(0, 240, 255, 0.14)' : 'rgba(255, 62, 165, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(tx, ty, tw, 700 - ty);
+
+      // Lit window grid
+      ctx.fillStyle = idx % 2 === 0 ? 'rgba(0, 240, 255, 0.14)' : 'rgba(255, 62, 165, 0.14)';
+      for (let wy = ty + 24; wy < 660; wy += 32) {
+        for (let wx = tx + 18; wx < tx + tw - 22; wx += 28) {
+          if (((wx + wy + idx) % 5) !== 0) ctx.fillRect(wx, wy, 12, 14);
+        }
+      }
+    }
+
+    // Zone labels
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.28)';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    for (const zone of map.zones || []) {
+      ctx.fillText(zone.label, zone.x + zone.w * 0.5, 110);
+    }
+
+    // Subtle cyberpunk rain streaks
+    ctx.strokeStyle = 'rgba(120, 220, 255, 0.14)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 48; i++) {
+      const rx = ((i * 157 + tick * 4) % W + W) % W;
+      const ry = ((i * 97 + tick * 11) % 700);
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 6, ry + 18);
+    }
+    ctx.stroke();
+
+    // Underground subway tunnel
+    ctx.fillStyle = 'rgba(6, 10, 20, 0.76)';
+    ctx.fillRect(24, 730, W - 48, 190);
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.26)';
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText('METRÔ SUBTERRÂNEO  ·  ACESSO RÁPIDO ÀS TORRES', W * 0.5, 795);
+    ctx.restore();
   }
 
   _drawIndustrialBackdrop(ctx, map) {

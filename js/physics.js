@@ -115,7 +115,9 @@ export class GameSimulation {
   }
 
   pushVisualEvent(ev) {
-    this.visualEvents.push({ ...ev, tick: this.tick });
+    // Tracers may be retransmitted briefly over the fast channel. Their IDs
+    // allow guests to display each shot once even when packets overlap.
+    this.visualEvents.push({ ...ev, ...(ev.type === 'tracer' ? { eventId: this.nextEntityId() } : {}), tick: this.tick });
   }
 
   pushSoundEvent(type, extra = {}) {
@@ -143,20 +145,23 @@ export class GameSimulation {
       if (name) existing.name = name;
       if (color) existing.color = color;
       if (appearance) existing.appearance = appearance;
+      this.voting.syncRuleVoteEligible(this);
       return existing;
     }
     const p = createPlayer({ id, name, color, isBot, appearance });
     this.players.set(id, p);
-    if (this.mapCfg.deathmatch && this.phase === 'playing') {
+    if (this.phase === 'rule_vote' || this.phase === 'countdown' || (this.mapCfg.deathmatch && this.phase === 'playing')) {
       const spawn = this.mapCfg.spawns[(this.players.size - 1) % this.mapCfg.spawns.length];
       resetPlayerForRound(p, spawn);
-      this._equipSpawn(p);
+      if (this.mapCfg.deathmatch) this._equipSpawn(p);
     }
+    this.voting.syncRuleVoteEligible(this);
     return p;
   }
 
   removePlayer(id) {
     this.players.delete(id);
+    this.voting.syncRuleVoteEligible(this);
   }
 
   markPlayerDisconnected(id) {
@@ -166,6 +171,7 @@ export class GameSimulation {
     p.disconnectedAtTick = this.tick;
     // Neutralize inputs immediately; do NOT grant immunity or remove from arena
     p.input = createEmptyInput();
+    this.voting.syncRuleVoteEligible(this);
   }
 
   reconnectPlayer(id) {
@@ -174,6 +180,7 @@ export class GameSimulation {
     p.connected = true;
     p.disconnectedAtTick = null;
     p.lastInputTick = this.tick;
+    this.voting.syncRuleVoteEligible(this);
     return p;
   }
 
@@ -260,7 +267,13 @@ export class GameSimulation {
       if (t != null && t < nearest) { nearest = t; victim = other; }
     }
     if (victim) this._damage(victim, def.damage, p.id);
-    this.pushSoundEvent('shotgun', { x: p.x, y: p.y });
+    this.pushVisualEvent({
+      type: 'tracer', ownerId: p.id, x: p.x, y: p.y,
+      x2: p.x + (x2 - p.x) * nearest, y2: p.y + (y2 - p.y) * nearest,
+      color: def.color || '#ffe3a3', impact: nearest < 1, hitPlayer: Boolean(victim),
+      heavy: def.id === 'sniper' || def.id === 'metralhadora',
+    });
+    this.pushSoundEvent(def.id === 'sniper' || def.id === 'metralhadora' ? 'rifle_heavy' : 'gunshot', { x: p.x, y: p.y });
   }
 
   getDifficultyPhase() {
@@ -271,13 +284,67 @@ export class GameSimulation {
   }
 
   getSafeBounds() {
-    const shrink = (this.hazards.eventShrink || 0) + (this.hazards.suddenDeathShrink || 0);
+    const shrink = this.hazards.suddenDeathShrink || 0;
     return {
       left: this.mapCfg.bounds.left + shrink,
       right: this.mapCfg.bounds.right - shrink,
       top: this.mapCfg.bounds.top + shrink * 0.45,
       bottom: this.mapCfg.bounds.bottom - shrink * 0.35,
     };
+  }
+
+  syncInflationBarriers() {
+    const { left, right } = this.mapCfg.bounds;
+    const shrink = Math.min(this.hazards.eventShrink || 0, (right - left) * 0.4);
+    const height = (this.mapCfg.height || ARENA_HEIGHT) + 400;
+    for (const side of ['left', 'right']) {
+      const id = `inflation_barrier_${side}`;
+      let wall = this.platforms.find((platform) => platform.id === id);
+      if (!wall) {
+        wall = { id, y: -200, h: height, solid: true, isWall: true, isBarrier: true, active: true, quakeX: 0, quakeY: 0, vx: 0, vy: 0 };
+        this.platforms.push(wall);
+      }
+      wall.x = side === 'left' ? left - 1000 : right - shrink;
+      wall.w = side === 'left' ? 1000 + shrink : 1000 + shrink;
+      wall.baseX = wall.x;
+      wall.baseY = wall.y;
+    }
+  }
+
+  removeInflationBarriers() {
+    this.platforms = this.platforms.filter((platform) => !platform.isBarrier);
+  }
+
+  _containInflationPlayer(p) {
+    if (!p.alive || !this.platforms.some((platform) => platform.isBarrier)) return;
+    const { hw, hh } = getPlayerHalfSize(p);
+    const minX = this.mapCfg.bounds.left + (this.hazards.eventShrink || 0) + hw;
+    const maxX = this.mapCfg.bounds.right - (this.hazards.eventShrink || 0) - hw;
+    if (p.x >= minX && p.x <= maxX) return;
+    const desiredX = clamp(p.x, minX, maxX);
+    const direction = p.x < minX ? 1 : -1;
+    const free = (x, y) => !this.platforms.some((wall) => wall.active && !wall.passable && !wall.isBarrier &&
+      x + hw > wall.x && x - hw < wall.x + wall.w && y + hh > wall.y && y - hh < wall.y + wall.h);
+    let found = null;
+    // A wall may advance into a crate or floor. Search inward and vertically
+    // rather than placing the player inside solid geometry.
+    for (let dy = 0; dy <= 240 && !found; dy += 12) {
+      for (const sign of dy === 0 ? [1] : [-1, 1]) {
+        const y = p.y + dy * sign;
+        if (y - hh < this.mapCfg.bounds.top || y + hh > this.mapCfg.bounds.bottom) continue;
+        for (let dx = 0; dx <= 400; dx += 12) {
+          const x = clamp(desiredX + direction * dx, minX, maxX);
+          if (free(x, y)) { found = { x, y }; break; }
+        }
+        if (found) break;
+      }
+    }
+    if (!found) {
+      found = this.mapCfg.spawns.find((spawn) => spawn.x >= minX && spawn.x <= maxX && free(spawn.x, spawn.y)) || null;
+    }
+    p.x = found ? found.x : desiredX;
+    if (found) p.y = found.y;
+    if (p.vx * direction < 0) p.vx = 0;
   }
 
   startMatch(options = {}) {
@@ -368,9 +435,9 @@ export class GameSimulation {
       idx++;
     }
 
-    // Spawn 2 starter equipments
-    this.spawnRandomPickup();
-    this.spawnRandomPickup();
+    // Industrial weapons have recognizable positions; other arenas retain random drops.
+    const initialPickups = this.mapCfg.pickupSpawns ? this.mapCfg.pickupSpawns.length : 2;
+    for (let i = 0; i < initialPickups; i++) this.spawnRandomPickup();
 
     if (this.skipRuleVote) {
       this.phase = this.trainingMode ? 'playing' : 'countdown';
@@ -379,10 +446,10 @@ export class GameSimulation {
     } else {
       // First thing players decide at the start of every round is the Round Rules!
       this.phase = 'rule_vote';
-      this.phaseTimerTicks = MATCH_DEFAULTS.ruleVoteSeconds * TICK_RATE;
-      this.voting.startRuleVote(this, MATCH_DEFAULTS.ruleVoteSeconds);
+      this.phaseTimerTicks = 0;
+      this.voting.startRuleVote(this);
       this.pushSoundEvent('vote_start');
-      this.roundStartTick = this.tick + this.phaseTimerTicks + MATCH_DEFAULTS.countdownSeconds * TICK_RATE;
+      this.roundStartTick = this.tick + MATCH_DEFAULTS.countdownSeconds * TICK_RATE;
     }
 
     const graceTicks = MATCH_DEFAULTS.graceSeconds * TICK_RATE;
@@ -530,11 +597,18 @@ export class GameSimulation {
     const pool = (ruleDef && ruleDef.weaponPool)
       ? ruleDef.weaponPool
       : (this.chaosIntensity === 'irresponsavel' ? SPAWNABLE_WEAPON_IDS : CORE_WEAPON_IDS);
-    const wid = forcedWeaponId || pool[Math.floor(this.rng() * pool.length)];
+    const points = (this.mapCfg.pickupSpawns || []).filter((sp) =>
+      !this.pickups.some((pk) => Math.hypot(pk.x - sp.x, pk.y - sp.y) < 85));
+    if (this.mapCfg.pickupSpawns && !points.length && !forcedWeaponId) return null;
+    const point = points.length ? points[0] : null;
+    const wid = forcedWeaponId || (point && !(ruleDef && ruleDef.weaponPool) ? point.weaponId : pool[Math.floor(this.rng() * pool.length)]);
     const validPlats = this.platforms.filter((p) => !p.isWall && p.active && p.w >= 100);
     let x = ARENA_WIDTH * 0.5;
     let y = 160;
-    if (validPlats.length > 0) {
+    if (point) {
+      x = point.x;
+      y = point.y;
+    } else if (validPlats.length > 0) {
       const plat = validPlats[Math.floor(this.rng() * validPlats.length)];
       x = plat.x + 28 + this.rng() * Math.max(10, plat.w - 56);
       y = plat.y - 26;
@@ -559,14 +633,14 @@ export class GameSimulation {
     }
 
     if (this.phase === 'rule_vote') {
-      this.phaseTimerTicks--;
+      this.voting.syncRuleVoteEligible(this);
       this._stepPlatforms();
       for (const p of this.players.values()) {
         if (p.isBot && this.voting.current && this.voting.current.votes[p.id] == null && this.tick % 20 === 0) {
           this.castVote(p.id, Math.floor(this.rng() * this.voting.current.options.length), this.voting.current.voteId);
         }
       }
-      if (this.phaseTimerTicks <= 0 || this.voting.allEligibleVoted()) {
+      if (this.voting.allEligibleVoted()) {
         const res = this.voting.closeVote(this.rng);
         if (res && res.winnerEventId) {
           this.setRoundRule(res.winnerEventId);
@@ -660,7 +734,10 @@ export class GameSimulation {
       for (const p of this.players.values()) {
         if (!p.alive && this.tick >= p.respawnTick && p.connected) {
           const living = this.getAlivePlayers();
-          const spawn = this.mapCfg.spawns.reduce((best, sp) => {
+          const shrink = this.hazards.eventShrink || 0;
+          const { hw } = getPlayerHalfSize(p);
+          const candidates = this.mapCfg.spawns.filter((sp) => sp.x - hw >= this.mapCfg.bounds.left + shrink && sp.x + hw <= this.mapCfg.bounds.right - shrink);
+          const spawn = (candidates.length ? candidates : this.mapCfg.spawns).reduce((best, sp) => {
             const distance = living.length ? Math.min(...living.map((other) => Math.hypot(sp.x - other.x, sp.y - other.y))) : Infinity;
             return distance > best.distance ? { sp, distance } : best;
           }, { sp: this.mapCfg.spawns[0], distance: -1 }).sp;
@@ -724,6 +801,7 @@ export class GameSimulation {
     // 7. Step player movement, actions (push, grab, weapons, pickup, throw)
     this.recomputeModifiers();
     for (const p of this.players.values()) {
+      this._containInflationPlayer(p);
       stepPlayerMovement(p, this.mods, this.platforms, this.tick, this.mods.invertedGravity);
       if (this.mapCfg.deathmatch && p.alive && p.grounded && Math.abs(p.vx) > 100 && this.tick % 22 === 0) {
         this.pushSoundEvent('footstep', { x: p.x, y: p.y });
@@ -734,6 +812,7 @@ export class GameSimulation {
     this._stepPlayerActions();
     this._stepRopes();
     this._stepPlayerCollisions();
+    for (const p of this.players.values()) this._containInflationPlayer(p);
 
     // 8. Step pickups, projectiles, mines, grapples, clones, falling hazards, revenge drops
     this._stepPickups();
@@ -1074,6 +1153,22 @@ export class GameSimulation {
 
     if (def.hitscan) {
       this._fireHitscan(p, def);
+    } else if (def.id === 'serra') {
+      let hit = false;
+      for (const other of this.getAlivePlayers()) {
+        if (other.id === p.id || (this.mapCfg.deathmatch && this.tick < other.protectedUntilTick)) continue;
+        const dx = other.x - p.x;
+        const dy = other.y - p.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const angle = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - p.aimAngle), Math.cos(Math.atan2(dy, dx) - p.aimAngle)));
+        if (dist > def.range + PHYSICS_BASE.playerRadius * other.scale || angle > def.coneRad || !lineOfSight(p.x, p.y, other.x, other.y, this.platforms)) continue;
+        if (this.mapCfg.deathmatch) this._damage(other, def.damage, p.id);
+        applyImpulse(other, ax * def.knockback, ay * def.knockback, p.id, this.tick);
+        this.pushVisualEvent({ type: 'burst', x: other.x, y: other.y, color: def.color });
+        hit = true;
+      }
+      this.pushVisualEvent({ type: 'saw', x: p.x, y: p.y, angle: p.aimAngle, color: def.color, ownerId: p.id });
+      if (this.tick % 12 < def.cooldownTicks) this.pushSoundEvent(hit ? 'saw_hit' : 'saw', { x: p.x, y: p.y });
     } else if (def.id === 'escopeta') {
       for (const other of this.getAlivePlayers()) {
         if (other.id === p.id) continue;
@@ -1092,7 +1187,23 @@ export class GameSimulation {
           }
         }
       }
-      this.pushVisualEvent({ type: 'cone', x: p.x, y: p.y, angle: p.aimAngle, range: def.range, color: def.color });
+      if (this.mapCfg.deathmatch) {
+        // Cosmetic pellet traces use the same solid geometry as the actual shot.
+        for (let i = -2; i <= 2; i++) {
+          const angle = p.aimAngle + i * def.coneRad * 0.38;
+          const x2 = p.x + Math.cos(angle) * def.range;
+          const y2 = p.y + Math.sin(angle) * def.range;
+          let nearest = 1;
+          for (const wall of this.platforms) {
+            if (!wall.active || wall.passable) continue;
+            const t = segmentRect(p.x, p.y, x2, y2, wall);
+            if (t != null) nearest = Math.min(nearest, t);
+          }
+          this.pushVisualEvent({ type: 'tracer', ownerId: p.id, x: p.x, y: p.y, x2: p.x + (x2 - p.x) * nearest, y2: p.y + (y2 - p.y) * nearest, color: def.color, impact: nearest < 1 });
+        }
+      } else {
+        this.pushVisualEvent({ type: 'cone', x: p.x, y: p.y, angle: p.aimAngle, range: def.range, color: def.color });
+      }
       this.pushVisualEvent({ type: 'shake', intensity: 6 });
       this.pushSoundEvent('shotgun', { x: p.x, y: p.y });
     } else if (def.id === 'foguetes') {
@@ -1882,6 +1993,7 @@ export class GameSimulation {
         dashTimer: p.dashTimer,
         weaponId: p.weaponId,
         ammo: p.ammo,
+        reloadTimer: p.reloadTimer,
         pushAnimTicks: p.pushAnimTicks,
         grabbingId: p.grabbingId,
         grabbedById: p.grabbedById,
@@ -1927,6 +2039,7 @@ export class GameSimulation {
         passable: !!pl.passable,
         conveyor: pl.conveyor || 0,
         isWall: !!pl.isWall,
+        isBarrier: !!pl.isBarrier,
       })),
       pickups: this.pickups.map((pk) => ({
         id: pk.id,

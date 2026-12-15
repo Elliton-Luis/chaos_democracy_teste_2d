@@ -54,8 +54,8 @@ export const ROUND_RULES = {
     name: 'Todo mundo gigante',
     desc: 'Bonecos enormes batendo cabeça pela arena.',
     category: 'rule',
-    incompatibleEvents: ['complexo_grandeza', 'humildade_forcada'],
-    getModifiers: () => ({ scaleMult: 1.5, massMult: 1.25 }),
+    incompatibleEvents: ['complexo_grandeza'],
+    getModifiers: () => ({ scaleMult: 1.45, massMult: 1.25 }),
   },
   regra_piso_encerado: {
     id: 'regra_piso_encerado',
@@ -73,13 +73,13 @@ export const ROUND_RULES = {
     incompatibleEvents: ['vale_tudo'],
     getModifiers: () => ({ pushCooldownMult: 0.35 }),
   },
-  regra_miniaturas: {
-    id: 'regra_miniaturas',
-    name: 'Formigueiro caótico',
-    desc: 'Todo mundo minúsculo e voando longe nos empurrões.',
+  regra_adrenalina: {
+    id: 'regra_adrenalina',
+    name: 'Adrenalina pura',
+    desc: 'Velocidade e saltos amplificados para combates frenéticos.',
     category: 'rule',
-    incompatibleEvents: ['complexo_grandeza', 'humildade_forcada'],
-    getModifiers: () => ({ scaleMult: 0.62, massMult: 0.65, jumpMult: 1.2 }),
+    incompatibleEvents: ['hipervelocidade'],
+    getModifiers: () => ({ speedMult: 1.35, jumpMult: 1.18 }),
   },
 };
 
@@ -509,7 +509,7 @@ export const EVENT_CATALOG = {
   inflacao_imobiliaria: {
     id: 'inflacao_imobiliaria',
     name: 'Inflação imobiliária',
-    desc: 'A área segura da arena começa a encolher.',
+    desc: 'Barreiras laterais avançam e reduzem o espaço de combate.',
     category: 'environmental',
     durationTicks: S(16),
     minPhase: 1,
@@ -518,12 +518,15 @@ export const EVENT_CATALOG = {
     params: {},
     onStart: (ev, sim) => {
       sim.hazards.eventShrink = 0;
+      sim.syncInflationBarriers();
     },
     onTick: (ev, sim) => {
       sim.hazards.eventShrink = Math.min(260, (sim.hazards.eventShrink || 0) + 22 / TICK_RATE);
+      sim.syncInflationBarriers();
     },
     onEnd: (ev, sim) => {
       sim.hazards.eventShrink = 0;
+      sim.removeInflationBarriers();
     },
   },
   lasers_incompetentes: {
@@ -761,7 +764,7 @@ export const EVENT_CATALOG = {
     },
   },
 
-  // ================= ABSURD (6) =================
+  // ================= ABSURD (5) =================
   complexo_grandeza: {
     id: 'complexo_grandeza',
     name: 'Complexo de grandeza',
@@ -770,19 +773,8 @@ export const EVENT_CATALOG = {
     durationTicks: S(14),
     minPhase: 0,
     dangerous: false,
-    incompatible: ['humildade_forcada'],
-    getModifiers: () => ({ scaleMult: 1.55, massMult: 1.3 }),
-  },
-  humildade_forcada: {
-    id: 'humildade_forcada',
-    name: 'Humildade forçada',
-    desc: 'Todos encolhem para tamanho miniatura.',
-    category: 'absurd',
-    durationTicks: S(14),
-    minPhase: 0,
-    dangerous: false,
-    incompatible: ['complexo_grandeza'],
-    getModifiers: () => ({ scaleMult: 0.62, massMult: 0.72 }),
+    incompatible: [],
+    getModifiers: () => ({ scaleMult: 1.5, massMult: 1.3 }),
   },
   fotocopiadora: {
     id: 'fotocopiadora',

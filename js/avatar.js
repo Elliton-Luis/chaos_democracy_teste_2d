@@ -417,51 +417,199 @@ export function drawCharacter(ctx, p, opts = {}) {
 
   if (p.weaponId) {
     const def = WEAPONS[p.weaponId];
+    const col = def ? def.color : '#ffe600';
     ctx.save();
     ctx.translate(ax * 15 * s, -1 * s + breathe + ay * 15 * s);
     ctx.rotate(p.aimAngle || 0);
-    ctx.fillStyle = def ? def.color : '#ffe600';
     ctx.strokeStyle = '#080b12';
-    ctx.lineWidth = 1.8 * s;
+    ctx.lineWidth = 1.7 * s;
+
     if (p.weaponId === 'martelo' || p.weaponId === 'martelo_escolhido') {
       ctx.fillStyle = '#9aa8bd';
       ctx.fillRect(0, -2.5 * s, 16 * s, 5 * s);
       ctx.strokeRect(0, -2.5 * s, 16 * s, 5 * s);
-      ctx.fillStyle = def ? def.color : '#ffe600';
+      ctx.fillStyle = col;
       _roundedRect(ctx, 13 * s, -11 * s, 10 * s, 22 * s, 3 * s);
       ctx.fill();
       ctx.stroke();
-    } else {
-      _roundedRect(ctx, -2 * s, -4.5 * s, 21 * s, 8.5 * s, 2.5 * s);
+    } else if (p.weaponId === 'sniper') {
+      // Tactical sniper rifle: stock + receiver + long precision barrel + elevated scope
+      ctx.fillStyle = '#252c3d';
+      _roundedRect(ctx, -6 * s, -3.5 * s, 18 * s, 7.5 * s, 2 * s);
       ctx.fill();
       ctx.stroke();
-      // Muzzle highlight
+      ctx.fillStyle = col;
+      ctx.fillRect(10 * s, -2.2 * s, 21 * s, 4 * s);
+      ctx.strokeRect(10 * s, -2.2 * s, 21 * s, 4 * s);
+      // Scope mount & optics tube
+      ctx.fillStyle = '#141926';
+      _roundedRect(ctx, 2 * s, -8.5 * s, 12 * s, 4.2 * s, 1.5 * s);
+      ctx.fill();
+      ctx.stroke();
+      // Scope front lens reflection (bright, unmistakable AAA sniper glint!)
+      if (!p.isClone) {
+        const pulse = 0.78 + 0.22 * Math.sin(tick * 0.22);
+        const glintX = 14.5 * s;
+        const glintY = -6.5 * s;
+
+        // Subtle forward light reflection cone so rivals can spot the sniper's line of sight
+        ctx.save();
+        const beamGrad = ctx.createLinearGradient(glintX, glintY, glintX + 125 * s, glintY);
+        beamGrad.addColorStop(0, `rgba(235, 248, 255, ${0.32 * pulse})`);
+        beamGrad.addColorStop(0.45, `rgba(175, 225, 255, ${0.1 * pulse})`);
+        beamGrad.addColorStop(1, 'rgba(175, 225, 255, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(glintX, glintY - 1.5 * s);
+        ctx.lineTo(glintX + 125 * s, glintY - 9 * s);
+        ctx.lineTo(glintX + 125 * s, glintY + 9 * s);
+        ctx.lineTo(glintX, glintY + 1.5 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        // Radial scope glint halo
+        const haloR = (17 + 5 * pulse) * s;
+        const halo = ctx.createRadialGradient(glintX, glintY, 1.5 * s, glintX, glintY, haloR);
+        halo.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+        halo.addColorStop(0.3, `rgba(190, 238, 255, ${0.75 * pulse})`);
+        halo.addColorStop(0.65, `rgba(200, 180, 246, ${0.28 * pulse})`);
+        halo.addColorStop(1, 'rgba(200, 180, 246, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(glintX, glintY, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp 4-point star flare + anamorphic streak
+        ctx.translate(glintX, glintY);
+        ctx.rotate(-(p.aimAngle || 0)); // Keep star upright in world space
+        const armLong = (19 + 5 * pulse) * s;
+        const armShort = (11 + 3 * pulse) * s;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * pulse})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -armShort);
+        ctx.lineTo(2.2 * s, -2.2 * s);
+        ctx.lineTo(armLong, 0);
+        ctx.lineTo(2.2 * s, 2.2 * s);
+        ctx.lineTo(0, armShort);
+        ctx.lineTo(-2.2 * s, 2.2 * s);
+        ctx.lineTo(-armLong, 0);
+        ctx.lineTo(-2.2 * s, -2.2 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        // Bright white core dot
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.2 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (p.weaponId === 'foguetes') {
+      // Shoulder rocket launcher tube + warhead tip
+      ctx.fillStyle = '#2d3748';
+      _roundedRect(ctx, -6 * s, -5.5 * s, 26 * s, 11 * s, 3 * s);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.fillRect(16 * s, -5.5 * s, 6 * s, 11 * s);
+      ctx.strokeRect(16 * s, -5.5 * s, 6 * s, 11 * s);
+    } else if (p.weaponId === 'serra') {
+      // Chainsaw body + elongated serrated blade
+      ctx.fillStyle = col;
+      _roundedRect(ctx, -3 * s, -5.5 * s, 12 * s, 11 * s, 2.5 * s);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      _roundedRect(ctx, 8 * s, -3 * s, 17 * s, 6 * s, 2 * s);
+      ctx.fill();
+      ctx.stroke();
+    } else if (p.weaponId === 'escopeta') {
+      // Heavy pump-action shotgun
+      ctx.fillStyle = '#6b4226';
+      _roundedRect(ctx, -5 * s, -3.5 * s, 10 * s, 7 * s, 2 * s);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = col;
+      _roundedRect(ctx, 4 * s, -4.5 * s, 18 * s, 8 * s, 2 * s);
+      ctx.fill();
+      ctx.stroke();
+    } else if (p.weaponId === 'metralhadora') {
+      // Heavy LMG with ammo drum
+      ctx.fillStyle = col;
+      _roundedRect(ctx, -4 * s, -4.5 * s, 25 * s, 8.5 * s, 2.5 * s);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#262f42';
+      ctx.beginPath();
+      ctx.arc(7 * s, 6 * s, 4.5 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (p.weaponId === 'gancho') {
+      // Tactical grapple launcher + green claw
+      ctx.fillStyle = '#1e293b';
+      _roundedRect(ctx, -2 * s, -4 * s, 16 * s, 8 * s, 2 * s);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(14 * s, -6 * s);
+      ctx.lineTo(22 * s, 0);
+      ctx.lineTo(14 * s, 6 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (p.weaponId === 'pistola') {
+      ctx.fillStyle = col;
+      _roundedRect(ctx, -1 * s, -3.5 * s, 14 * s, 6.5 * s, 2 * s);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Rifle / SMG
+      ctx.fillStyle = col;
+      _roundedRect(ctx, -3 * s, -4 * s, 22 * s, 7.5 * s, 2 * s);
+      ctx.fill();
+      ctx.stroke();
       ctx.fillStyle = '#141a26';
-      ctx.fillRect(16 * s, -3 * s, 4 * s, 5.5 * s);
+      ctx.fillRect(6 * s, 3 * s, 4 * s, 5 * s);
+      ctx.fillRect(16 * s, -2.5 * s, 4 * s, 4.5 * s);
     }
     ctx.restore();
   }
 
-  // Arena HUD tags (nickname pill, ALVO, bouncing local player arrow)
+  // Arena HUD tags (nickname pill, health bar, ALVO, bouncing local player arrow)
   if (showHud) {
+    const showHealth = Boolean(opts.showHealth) && !p.isClone && typeof p.health === 'number';
+    if (showHealth) {
+      const hpPct = Math.max(0, Math.min(1, p.health / 100));
+      const bw = 34;
+      const bh = 4.5;
+      const bx = -bw * 0.5;
+      const by = -31 * s;
+      ctx.fillStyle = 'rgba(6, 9, 15, 0.85)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = hpPct > 0.55 ? '#22e58b' : hpPct > 0.28 ? '#f5c25b' : '#ff3b5c';
+      ctx.fillRect(bx, by, bw * hpPct, bh);
+    }
+
+    const nameY = (showHealth ? -38 : -36) * s;
     ctx.font = isLocal ? '900 12px sans-serif' : '700 11px sans-serif';
     ctx.textAlign = 'center';
     // Crisp dark halo behind nickname so it pops on every background
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = 'rgba(6, 8, 14, 0.85)';
-    ctx.strokeText(p.name || '', 0, -36 * s);
+    ctx.strokeText(p.name || '', 0, nameY);
     ctx.fillStyle = isLocal ? '#ffe600' : '#f0f5ff';
-    ctx.fillText(p.name || '', 0, -36 * s);
+    ctx.fillText(p.name || '', 0, nameY);
 
     if (p.isPublicEnemy) {
       ctx.fillStyle = '#ff2a55';
       ctx.font = '900 10px sans-serif';
-      ctx.fillText('ALVO', 0, -48 * s);
+      ctx.fillText('ALVO', 0, nameY - 12 * s);
     }
 
     if (isLocal && !p.isClone) {
       const bob = Math.sin(tick * 0.16) * 4;
-      const baseY = (p.isPublicEnemy ? -62 : -50) * s + bob;
+      const baseY = nameY - (p.isPublicEnemy ? 26 : 14) * s + bob;
       ctx.beginPath();
       ctx.moveTo(0, baseY);
       ctx.lineTo(-8, baseY - 12);

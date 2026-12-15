@@ -4,7 +4,11 @@
 
 Jogo multiplayer P2P estático no navegador (HTML5, CSS, JavaScript, Canvas 2D, PeerJS/WebRTC e Web Audio API). No Complexo Industrial, dispute um mata-mata de 5 minutos ou 25 eliminações, com vida, armas, respawn e votação democrática. As arenas originais de sobrevivência continuam disponíveis.
 
-No mapa industrial, use **A/D** para mover, **W** para saltar, **Espaço** para dash, mouse para mirar e disparar, **E** para pegar armas e **R** para recarregar. Use **S** junto das entradas sinalizadas para atravessar passagens; segure direita para selecionar a segunda saída. O renascimento leva dois segundos e oferece proteção temporária até o jogador disparar.
+Antes de cada rodada, todos os jogadores conectados devem votar na regra inicial. A votação não tem limite de tempo; a contagem para começar só inicia após todos os votos. Bots votam automaticamente e jogadores desconectados deixam de ser contabilizados até se reconectarem.
+
+No mapa industrial, use **A/D** para mover, **W** para saltar, **Espaço** para dash, mouse para mirar e disparar, **E** para pegar armas e **R** para recarregar. Use **S** junto das entradas sinalizadas para atravessar passagens; segure direita para selecionar a segunda saída. A nova região de expedição também se conecta ao corredor subterrâneo. O renascimento leva dois segundos e oferece proteção temporária até o jogador disparar.
+
+As armas aparecem em posições fixas reconhecíveis, incluindo sniper, metralhadora pesada, foguetes e serra elétrica. A serra ataca continuamente a curta distância e utiliza combustível, recarregado com **R**.
 
 ---
 

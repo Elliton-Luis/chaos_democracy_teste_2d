@@ -103,6 +103,19 @@ export class SoundEngine {
         this._noise(0.18, 0.35, 1600);
         this._tone(130, 40, 0.16, 'sawtooth', 0.3);
         break;
+      case 'gunshot':
+        this._noise(0.075, 0.20, 2400);
+        this._tone(250, 85, 0.08, 'triangle', 0.15);
+        break;
+      case 'rifle_heavy':
+        this._noise(0.11, 0.27, 1600);
+        this._tone(160, 55, 0.12, 'sawtooth', 0.2);
+        break;
+      case 'saw':
+      case 'saw_hit':
+        this._tone(type === 'saw_hit' ? 95 : 135, 80, 0.16, 'sawtooth', 0.16);
+        if (type === 'saw_hit') this._noise(0.08, 0.12, 1800);
+        break;
       case 'rocket':
         this._tone(320, 120, 0.18, 'sawtooth', 0.22);
         this._noise(0.14, 0.16, 2000);

@@ -625,6 +625,7 @@ input.onSpectatorClick = (arenaX, arenaY) => {
 // ==================== GAME LOOP ====================
 function startLoop() {
   stopLoop();
+  renderer.resetEffects();
   lastFrameMs = performance.now();
   accumulator = 0;
   rafId = requestAnimationFrame(loop);
@@ -739,7 +740,7 @@ function updateHUD(snap) {
   if (me) {
     const wDef = me.weaponId ? WEAPONS[me.weaponId] : null;
     $('hud-weapon-name').textContent = (deathmatch ? `VIDA ${me.health} · ` : '') + (wDef ? wDef.name.toUpperCase() : 'MÃOS LIMPAS (EMPURRÃO)');
-    $('hud-weapon-ammo').textContent = wDef ? String(me.ammo) : '∞';
+    $('hud-weapon-ammo').textContent = wDef ? (me.reloadTimer > 0 ? 'RECARREGANDO' : `${me.ammo} / ${wDef.ammo}`) : '∞';
 
     const specEl = $('hud-spectator');
     if (!me.alive && snap.phase === 'playing') {
@@ -788,8 +789,9 @@ function updateHUD(snap) {
     } else {
       callerEl.classList.add('hidden');
     }
-    const remSec = Math.max(0, (v.endTick - snap.tick) / 60).toFixed(1) + 's';
-    $('vote-timer').textContent = remSec;
+    $('vote-timer').textContent = isRuleVote
+      ? `${v.votedCount || 0}/${v.eligibleCount || 0} VOTOS`
+      : Math.max(0, (v.endTick - snap.tick) / 60).toFixed(1) + 's';
 
     const myVote = v.votes && v.votes[localPlayerId] != null ? v.votes[localPlayerId] : localSelectedVote;
     const key = `${v.voteId}:${v.kind}:${v.closed}:${v.winnerIndex}:${(v.tallies || []).join(',')}:${myVote}`;
